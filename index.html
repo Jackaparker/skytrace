@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Bufz0ylsvH5VX0RelLTkdCzDLj+JPhHmKTdEC0GXlzs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" />
+  <title>Skytrace</title>
+  <link rel="stylesheet" href="renderer/styles.css" />
+  <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+  <script src="node_modules/papaparse/papaparse.min.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand"><span class="logo">◢</span> SKYTRACE</div>
+      <div class="file" id="fileName">No log loaded</div>
+      <div class="actions">
+        <button id="openBtn" title="Open flight log (Ctrl/Cmd+O)">Open log</button>
+        <button id="demoBtn" class="ghost" title="Load demo flight (Ctrl/Cmd+D)">Demo flight</button>
+        <button id="helpBtn" class="ghost icon" title="CSV format help">?</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="viewport">
+        <div id="view3d"></div>
+        <div class="view-toggle">
+          <button data-view="orbit" class="active" title="Orbit camera (1)">Orbit</button>
+          <button data-view="chase" title="Chase camera (2)">Chase</button>
+        </div>
+        <div id="empty" class="empty">
+          <div class="empty-card">
+            <div class="empty-icon">✈</div>
+            <h1>Replay any flight in 3D</h1>
+            <p>Drop a flight log CSV anywhere in this window, or open one. Skytrace finds the time, roll, pitch, heading, altitude, and airspeed columns on its own.</p>
+            <div class="empty-actions">
+              <button id="emptyOpen">Open log…</button>
+              <button id="emptyDemo" class="ghost">Try the demo flight</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <div class="panel instrument">
+          <canvas id="adi"></canvas>
+          <div class="readouts">
+            <div><span>ROLL</span><b id="roRoll">—</b><i>°</i></div>
+            <div><span>PITCH</span><b id="roPitch">—</b><i>°</i></div>
+            <div><span>HDG</span><b id="roHdg">—</b><i>°</i></div>
+            <div><span>ALT</span><b id="roAlt">—</b><i></i></div>
+            <div><span>SPD</span><b id="roSpd">—</b><i></i></div>
+          </div>
+        </div>
+
+        <details class="panel" open>
+          <summary>Flight summary</summary>
+          <div id="stats" class="stats"><div class="muted">Load a log to see stats.</div></div>
+        </details>
+
+        <details class="panel">
+          <summary>Columns</summary>
+          <div id="mapping" class="mapping"><div class="muted">Columns appear after you load a log.</div></div>
+          <div class="units">
+            <label class="field"><span>Time unit</span>
+              <select id="unitTime"><option value="s">seconds</option><option value="ms">milliseconds</option><option value="us">microseconds</option></select>
+            </label>
+            <label class="field"><span>Angle unit</span>
+              <select id="unitAngle"><option value="deg">degrees</option><option value="rad">radians</option></select>
+            </label>
+          </div>
+        </details>
+      </aside>
+    </main>
+
+    <section class="timeline">
+      <div class="transport">
+        <button id="play" class="play" title="Play (Space)">▶</button>
+        <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" />
+        <span id="time" class="time">--:-- / --:--</span>
+        <select id="speed" title="Playback speed">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
+          <option value="2">2×</option><option value="4">4×</option><option value="10">10×</option>
+        </select>
+      </div>
+      <div class="plots">
+        <div class="plot">
+          <div class="legend"><span class="sw" style="background:#4fc3f7"></span>Roll <b id="legRoll">—</b>
+            <span class="sw" style="background:#ffb400"></span>Pitch <b id="legPitch">—</b></div>
+          <canvas id="plotAttitude"></canvas>
+        </div>
+        <div class="plot">
+          <div class="legend"><span class="sw" style="background:#5fd4a8"></span><span id="channelLegendName">Channel</span> <b id="legChannel">—</b>
+            <select id="channelPick" title="Choose any column to plot"></select></div>
+          <canvas id="plotChannel"></canvas>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast"></div>
+  <div class="drop-hint">Drop to load flight log</div>
+
+  <dialog id="help">
+    <h2>Flight log format</h2>
+    <p>Skytrace reads any CSV with a header row. It needs a <b>time</b> column; everything else is optional.</p>
+    <table>
+      <tr><td>Time</td><td><code>time</code>, <code>time_s</code>, <code>time_ms</code>, <code>TimeUS</code>, <code>timestamp</code></td></tr>
+      <tr><td>Roll / Pitch</td><td><code>roll</code>, <code>pitch</code> (degrees or radians)</td></tr>
+      <tr><td>Heading</td><td><code>yaw</code>, <code>heading</code>, <code>hdg</code></td></tr>
+      <tr><td>Altitude</td><td><code>alt</code>, <code>altitude</code>, <code>baro_alt</code></td></tr>
+      <tr><td>Airspeed</td><td><code>airspeed</code>, <code>speed</code>, <code>ias</code></td></tr>
+    </table>
+    <p>Units are guessed from column names and values. If something looks off, fix it under <b>Columns</b>. Every other numeric column can be plotted from the dropdown under the timeline.</p>
+    <p class="muted">Keys: Space play/pause · ←/→ skip 5 s · Home start · 1/2 camera</p>
+    <button id="helpClose">Got it</button>
+  </dialog>
+
+  <script type="module" src="renderer/app.js"></script>
+</body>
+</html>

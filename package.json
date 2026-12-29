@@ -1,0 +1,32 @@
+{
+  "name": "skytrace",
+  "productName": "Skytrace",
+  "version": "0.1.0",
+  "description": "Replay flight logs in 3D with an attitude indicator and telemetry graphs.",
+  "author": "Jackson Parker",
+  "license": "MIT",
+  "type": "module",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "sample": "node scripts/make-sample.js",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "papaparse": "^5.5.3",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.2",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.jacksonparker.skytrace",
+    "productName": "Skytrace",
+    "files": ["main.cjs", "preload.cjs", "index.html", "renderer/**", "node_modules/three/build/three.module.js", "node_modules/three/build/three.core.js", "node_modules/three/examples/jsm/controls/**", "node_modules/papaparse/papaparse.min.js", "package.json"],
+    "extraResources": [{ "from": "samples", "to": "samples" }],
+    "win": { "target": "nsis" },
+    "mac": { "target": "dmg", "category": "public.app-category.education" },
+    "linux": { "target": "AppImage" }
+  }
+}
